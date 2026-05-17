@@ -1,0 +1,22 @@
+# Secrets — never commit
+secrets/
+*.local.*
+.env
+.env.*
+!.env.example
+
+# Discovery artifacts (regenerated per session)
+/discovery/
+/tmp/
+*.discovery.json
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Node (for future scripts)
+node_modules/
+*.log
+npm-debug.log*
