@@ -155,4 +155,4 @@ Premature scaffolding (adding an empty `platforms/vanta.md` because Vanta exists
 
 | Round | Date | Task | Reusable artifacts harvested |
 |-------|------|------|-------------------------------|
-| 1 | 2026-05-17 | Bootstrap — operating principles, three-layer model, framework taxonomy, platform adapter contract, first platform adapter (SecureFrame). | `AGENTS.md`, `platforms/secureframe.md`, `claude/skills/compliance/SKILL.md` |
+| 1 | 2026-05-17 | Bootstrap — operating principles, three-layer model, framework taxonomy, platform adapter contract, first platform adapter (SecureFrame), repo structural docs, BRD, MIT license. | `README.md`, `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `LICENSE`, `.gitignore`, `platforms/secureframe.md`, `claude/skills/compliance/SKILL.md`, `docs/BRD.md` |

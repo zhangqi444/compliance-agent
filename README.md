@@ -67,6 +67,17 @@ This repo is built by doing real work. To add a new platform, framework, or AI-t
 
 See [`AGENTS.md`](./AGENTS.md#contributing-a-new-platform-or-framework) for the full contribution flow.
 
+## Repo map
+
+| File | Purpose |
+|------|---------|
+| [`AGENTS.md`](./AGENTS.md) | Portable agent contract — operating principles, three-layer model, framework taxonomy, platform adapter contract. Loaded by any AI tool (Claude, Codex, Gemini, …). |
+| [`CLAUDE.md`](./CLAUDE.md) | Claude Code repo context — points at AGENTS.md and adds Claude-specific behavior. |
+| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Structural model — directory layout, three-layer architecture, platform adapter pattern, AI-tool wrapper pattern, round-based growth model. |
+| [`docs/BRD.md`](./docs/BRD.md) | Business Requirements Document — why this exists, goals, non-goals, stakeholders, requirements, constraints. |
+| [`platforms/`](./platforms/) | Per-platform adapter specs. SecureFrame today; more added per the contribution flow. |
+| [`claude/skills/compliance/SKILL.md`](./claude/skills/compliance/SKILL.md) | Claude Code skill entry. |
+
 ## License
 
-TBD — to be set before the first public-facing release.
+MIT. See [`LICENSE`](./LICENSE).
