@@ -50,6 +50,46 @@ SecureFrame adapter for `compliance-agent`. Read [`../AGENTS.md`](../AGENTS.md) 
 
 Verify against the live OpenAPI before scripting — the surface evolves.
 
+### Full path inventory (cached 2026-05-15)
+
+Aggregate this list before promising automation. 49 paths covering 22 resource types:
+
+```
+cloud_resources · cloud_resources/{id} · cloud_resources/{id}/framework_asset_scopes
+comments · comments/{id}
+controls · controls/{id}
+custom_connections/{id}/data
+devices · devices/{id} · devices/{id}/framework_asset_scopes
+evidences/{id}
+frameworks · frameworks/{id}
+framework_requirements · framework_requirements/{id}
+integration_connections · integration_connections/{id} · integration_connections/{id}/archive
+knowledge_base_answers · knowledge_base_answers/{id}
+knowledge_base_questions · knowledge_base_questions/{id}
+repositories · repositories/{id} · repositories/{id}/framework_asset_scopes
+risks · risks/{id}
+security_questionnaires
+test_exports/{id}
+tests · tests/{id} · tests/{id}/evidences · tests/{id}/exports
+tprm/vendors · tprm/vendors/{id} · tprm/vendors/{id}/archive
+trust_center_requests · trust_center_requests/{id}
+user_accounts · user_accounts/{id} · user_accounts/{id}/link
+user_security_settings
+users · users/{id} · users/{user_id}/evidences
+vendors · vendors/{id} · vendors/{id}/archive
+```
+
+**Notably absent — portal-only territory:**
+
+- `companies` / `company_settings` — company name, address, phone, configurations
+- `key_personnel` — ISM, Board of Directors, security team
+- `billing` — billing email, EIN, VAT
+- `security_email` — confidential reporting channel
+- `audit_logs` (read-only in portal)
+- `policies` (publish is portal-only; read may exist via knowledge_base)
+
+If a task touches any of the above, plan for portal-driven work (per OP #10 — verify API capabilities before promising automation).
+
 ## Portal access (browser)
 
 | URL | Use |
@@ -60,12 +100,31 @@ Verify against the live OpenAPI before scripting — the surface evolves.
 | `https://app.secureframe.com/policies` | Policy publication |
 | `https://app.secureframe.com/personnel` | Personnel records, training, access reviews |
 
-### SSO caveat
+### SSO + Castle anti-bot
 
-- The portal redirects to SSO login on every page.
-- **Headless cookie-import doesn't work today** — sessions are bound to browser state the import path doesn't replicate.
-- Symptom: headless screenshots from `curl`, Playwright, or browse-style tools all return identical SSO redirect pages (~174 KB — easy tell when verifying).
-- **Use a CDP-bridged browser** (real Chrome with `--remote-debugging-port`), or **stick to the REST API** for anything programmatic.
+The portal has **two layers** of protection: SSO redirect AND Castle anti-bot fingerprinting. The first is obvious; the second is the one that wastes hours.
+
+- **Layer 1 — SSO redirect**: every page redirects to `app.secureframe.com/login` unless an active session exists. The redirect happens server-side, so even initial page-load returns the login HTML.
+- **Layer 2 — Castle anti-bot**: the SPA loads `vendor-castle-*.js` and fingerprints the request. Even with a valid `_secureframe_session` cookie imported into a headless Chromium, **the SPA's calls to `/api/me` return 401 repeatedly**, `sessionStorage.CURRENT_COMPANY_USER` stays `"undefined"`, and the client-side router falls back to `/login`. Anti-bot-stealth wrappers (Playwright with launch-time evasion patches) are detected the same way.
+
+**Diagnostic symptoms** (in order of usefulness):
+
+- HTTP 200 on the initial page load BUT immediate client-side redirect to `/login` after ~1 second
+- Console: `Failed to load resource: status 401` (multiple) for `/api/me` / `/api/session`
+- `sessionStorage.CURRENT_COMPANY_USER === "undefined"` even with `_secureframe_session` cookie present
+- Headless screenshots return identical ~174 KB SSO-redirect pages — easy tell when verifying
+
+**Mitigations**, in order of preference:
+
+1. **Stick to the REST API** for anything programmatic — covers most read paths but **NOT** company settings, key personnel, billing config, or security email (those are portal-only — see API path inventory below).
+2. **CDP-bridged real Chrome** (real Chrome launched with `--remote-debugging-port`, NOT a Playwright-launched Chrome). Castle may still fingerprint this differently from a normal-launched Chrome; verify empirically.
+3. **User-driven portal work** with the agent doing verification via REST API afterward. Most reliable for portal-only operations.
+
+**What does NOT work** (don't waste time):
+
+- Cookie import from real Chrome to headless Chromium via standard pickers
+- Launching a fresh Playwright Chromium (even with anti-bot stealth) — Castle catches the User-Agent and behavior pattern
+- Pair-agent flows that share a headless browser with another agent — same browser, same fingerprint, same rejection
 
 ## Onboarding-doc access (Vitally hub)
 
@@ -99,8 +158,10 @@ The agent should know which phase the user's org is in before recommending integ
 2. **Framework overlap.** A single L1 fix often satisfies multiple framework requirements. Always cross-reference via `GET /controls/:id/framework_requirements` before counting the work as done once.
 3. **Test ≠ Evidence.** A "test" is the automated/manual check; "evidence" is the artifact attached. A control with green tests but stale evidence will fail an audit.
 4. **JSON:API envelope, custom auth.** Response shape looks JSON:API standard, but auth and pagination break the convention. Trust the OpenAPI spec, not your JSON:API instincts.
-5. **Portal screenshots fail silently.** Headless screenshots return identical ~174 KB SSO login pages — looks fine until you open the file. Always verify by file-size diversity, or just use the REST API.
+5. **Portal screenshots fail silently.** Headless screenshots return identical ~174 KB SSO login pages — looks fine until you open the file. Always verify by file-size diversity, or just use the REST API. See "SSO + Castle anti-bot" above for the full diagnostic.
 6. **Token rotation.** API keys shared verbally in chat should be rotated after the session that introduced them. The agent should remind the user.
+7. **SF onboarding sequence is enforced.** The portal's "Getting Started" wizard tracks 8 phases (Getting Started → Connect Integrations Part 1 → Part 2 → Set up Personnel → Publish Policies → Configure Personnel Settings → Kickstart Compliance Program → Implementation Concluded). Evidence-attachment work happens in phase 7. Trying to do it earlier produces inaccurate gap reports because most "unhealthy" controls are missing-integration, not missing-evidence. See OP #9 in `../AGENTS.md`.
+8. **Platform UI fields ≠ framework requirements.** SecureFrame's Vitally docs and portal surfaces specific task labels (e.g. "Board of Directors") that look like hard framework requirements but are SF's *interpretation* of broader framework controls. Always cross-check the source framework before pushing a user to act. SF's own help articles often spell out the substitutes ("executive oversight committee for pre-Series startups").
 
 ## Per-org state snapshot
 

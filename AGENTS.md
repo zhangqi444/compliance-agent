@@ -54,6 +54,77 @@ Every change leaves a trail. Update the gap analysis doc, link commits in eviden
 
 If a framework requirement is ambiguous, if two controls seem to overlap, if the right evidence isn't obvious — stop and say so. Don't pick silently. Don't pad a vague answer with confidence.
 
+### 9. Follow the platform's prescribed sequence
+
+There is a source-of-truth hierarchy for what to work on next. Always check in this order:
+
+1. **Vendor-provided onboarding doc** (customer-success curated, has dates, may reflect work the implementation specialist has done that isn't visible in the platform yet) — e.g. Vitally hub pages, Notion sites, dedicated implementation trackers.
+2. **Platform's built-in onboarding flow** (generic baseline; ground truth for what unlocks later phases) — e.g. SecureFrame portal "Getting Started" wizard, Vanta launch checklist.
+3. **Framework checklist** (the actual compliance work — controls and evidence attachment) — only after onboarding is materially complete.
+
+**Fallback rules:**
+
+- No vendor doc → start at #2.
+- No platform onboarding flow → start at #3 with a logged warning.
+- Mid-engagement / unsure if onboarding is done → verify completion via #1 or #2 BEFORE touching #3.
+- Request lands directly in #3 territory ("attach evidence for control X") → still check onboarding state first; if onboarding is incomplete, push back unless the user explicitly overrides.
+
+**Why this matters:** most "unhealthy" controls in a compliance platform are unhealthy because integrations aren't wired (an onboarding-phase concern), not because the engineering work is missing. Jumping to evidence attachment before onboarding wastes effort and produces inaccurate gap reports.
+
+### 10. Verify before assuming
+
+Compliance work doesn't tolerate "should work." Before promising or acting:
+
+- **Credentials**: shell-export them in the same shell you'll act from. Verify with `test -n "$VAR"`. A user saying "they're loaded" is not verification — the env is empirical.
+- **API capabilities**: read the platform's full path list / OpenAPI before promising automation. Many platforms expose ~50 endpoints; **company settings, key personnel, billing config, and security email are commonly portal-only.** Promising "I'll use the API" only to discover no endpoint exists wastes a round.
+- **Platform UI ≠ framework requirement**: a field in the platform UI is the platform's *interpretation* of a framework requirement, not the requirement itself. Trace UI prompts back to the source framework text before pushing the user to act on them. *Example*: SecureFrame surfaces "Board of Directors" as a task, but SOC 2 itself requires "governance oversight" — a documented executive-oversight committee is a valid substitute for early-stage companies.
+- **Auth state per platform surface**: each platform has multiple surfaces (REST API / portal / vendor knowledge base / OAuth scopes). Each has its own auth state. State explicitly what you have and don't have before acting; users assume "you have access" means "you have access to everything."
+- **Anti-bot detection**: some platforms (those using Castle, Cloudflare Bot Management, Akamai BMP, PerimeterX) reject headless browsers even with valid cookies. If the SPA repeatedly returns 401 on `/api/me` despite a session cookie, switch to a non-headless surface or fall back to user-driven portal work — don't burn more hours trying cookie permutations.
+
+These five sub-rules concretize OP #4 (Dive deep) and OP #8 (Surface confusion). The cost of an unverified assumption is hours of work in the wrong direction.
+
+## Session start checklist
+
+Run through this at the top of every compliance session, before drilling into specific tasks. Compliance work is data-heavy and the same identity / personnel / credential data gets reused in 10+ places (policies, ISM tests, vendor records, attestations, audit packages). Collecting it upfront saves piecemeal interruptions and prevents stale-data drift.
+
+### Identity & personnel
+
+- Legal entity name + DBA name (used in policies, contracts, customer-facing docs)
+- Company address + phone (used in policies, billing, vendor records)
+- EIN / VAT / tax ID (used in billing setup)
+- **Information Security Manager (ISM)** — name + email + role (single person; typically CISO/CTO/VP Eng; auto-passes the platform's ISM-role tests when assigned)
+- Privacy Officer / DPO — name + email (if separate from ISM; required for GDPR)
+- Board / oversight structure — names, roles, who's independent (pre-Series companies can substitute with an executive oversight committee; auditors want ≥1 independent member or a written justification)
+- Org size — employee count, contractor count (drives personnel-scoped controls)
+
+### Compliance-alias kit
+
+Most compliance work assumes you have dedicated email aliases. Recommend the user set these up at session start (10 min in Google Workspace / domain provider) to avoid creating them piecemeal across 5 different onboarding tasks.
+
+| Alias | Purpose | When first needed |
+|-------|---------|-------------------|
+| `security@<domain>` | SOC 2 / ISO 27001 — confidential security-issue reporting | Platform Company Details / Security email field |
+| `billing@<domain>` | All vendor billing notices | Platform Company Details / Billing email field |
+| `privacy@<domain>` | GDPR — data-subject access / deletion requests | When publishing privacy policy |
+| `legal@<domain>` | Legal notices, DPA receipts, contracts | When signing first vendor DPA |
+| `support@<domain>` | Customer support inbound | When customer-facing |
+| `compliance@<domain>` *(optional)* | Compliance-team inbound | When team grows beyond 1 person doing compliance |
+
+Auditors actually flag personal emails ("why does your billing email go to a personal address?"). Dedicated aliases are easy-win audit-finding prevention.
+
+### Credentials & access
+
+- Platform API access key + secret (exported to shell env, not just stored in a password manager)
+- Vendor onboarding URL with signed token, if applicable (e.g. Vitally hub URLs expire in 24h — refresh per session)
+- Browser auth: is the user logged into the platform portal in a real browser? Which one?
+- List of integrations the org has accounts for (which IdP, which cloud, which HR tool, which endpoint mgmt)
+
+### Current state
+
+- Which onboarding phase the org is in (per OP #9, check the platform's prescribed sequence)
+- Recent commits or design-doc changes that might be L1 evidence candidates
+- Open issues filed in any compliance-tracking system
+
 ## Three-Layer Model
 
 Every compliance control maps to one of three layers. This model is framework-agnostic and platform-agnostic.
@@ -156,3 +227,4 @@ Premature scaffolding (adding an empty `platforms/vanta.md` because Vanta exists
 | Round | Date | Task | Reusable artifacts harvested |
 |-------|------|------|-------------------------------|
 | 1 | 2026-05-17 | Bootstrap — operating principles, three-layer model, framework taxonomy, platform adapter contract, first platform adapter (SecureFrame), repo structural docs, BRD, MIT license. | `README.md`, `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `LICENSE`, `.gitignore`, `platforms/secureframe.md`, `claude/skills/compliance/SKILL.md`, `docs/BRD.md` |
+| 2 | 2026-05-17 to 2026-05-18 | First real-customer session against SecureFrame. Read the gap analysis through the operating-principle lens, then **pivoted** from "backfill SOC 2 CC6 evidence" to "follow SF's prescribed onboarding sequence" after the user flagged the right approach. Drilled all 5 remaining Getting Started items via Vitally hub signed-token URLs, pre-inspected the 7 Connect Integrations Part 1 tasks, and tried three different auth approaches for SF portal automation (cookie import → blocked by Castle anti-bot; pair-agent → wrong-direction tool; open-gstack-browser → killed during gstack uninstall mid-session). Closed by harvesting patterns from the discovery work itself. | OP #9 (source-of-truth hierarchy: vendor doc → platform onboarding → framework) + OP #10 (verify before assuming: creds, API capabilities, UI≠requirement, auth-state-per-surface, anti-bot detection) + Session start checklist (identity, alias kit, credentials, current state) + expanded `platforms/secureframe.md` (auth-surfaces table, Castle anti-bot section, full API path inventory, sharpened SSO caveat) |
