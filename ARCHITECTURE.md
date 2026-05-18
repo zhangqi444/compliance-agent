@@ -16,8 +16,10 @@ compliance-agent/
 ├── docs/                      Long-form docs (BRD, future PRDs, ADRs).
 │   └── BRD.md                 Business Requirements Document.
 │
-├── platforms/                 Per-platform adapter specs.
-│   └── secureframe.md         First adapter (Round 1).
+├── platforms/                 Per-platform adapter specs + automation scripts.
+│   └── secureframe/           First adapter (Round 1 spec; Round 4 added automation scripts).
+│       ├── README.md          Platform spec (auth, API surface, portal, gotchas).
+│       └── scripts/           Playwright automation (launcher + lib + inspect).
 │
 ├── frameworks/                Per-framework deep-dive (added on demand).
 │                              Empty in Round 1 — taxonomy lives in AGENTS.md until a real task needs more.
@@ -97,7 +99,7 @@ Plus a **capability mapping** back to the generic [platform adapter contract](./
        ┌─────────────────────┼─────────────────────┐
        ▼                     ▼                     ▼
   platforms/             platforms/            platforms/
-  secureframe.md         vanta.md (planned)    drata.md (planned)
+  secureframe/           vanta/ (planned)      drata/ (planned)
        │                     │                     │
        ▼                     ▼                     ▼
   SecureFrame REST       Vanta REST            Drata REST

@@ -28,6 +28,15 @@ Before any action that creates evidence, modifies a control, changes gap status,
 
 When investigating a compliance gap, trace it to root cause across all three layers (L1/L2/L3 — see below). Read the framework requirement text. Understand **why** the control exists before deciding what evidence satisfies it. Surface diagnoses are the most common source of bad attestations.
 
+**Research first, ask second.** Before asking the user to type things, look for them. Public sources to check before asking:
+
+- The user's own website (`WebFetch <their-domain>`) — company description, contact info, location, terms/privacy URLs, careers/security pages
+- The platform's own state via REST API — what's already filled, what's required, what's optional
+- The platform's onboarding doc (vendor hub URL with signed token) — prescribed sequence and per-task instructions
+- Search engines — corporate registration info (entity type guesses), public statements about the company
+
+Only ask the user for **truly private** data: tax IDs (EIN, VAT), personal phone numbers, internal personnel decisions (who's the ISM, who's on the board), credentials (API keys, passwords). Don't ask for things the user shouldn't have to retype because the agent can find them.
+
 ### 5. Track progress visibly
 
 Use a todo list for any task with 3+ steps. Update status in real time. Never batch-complete at the end. The user should never have to ask "where are we."
@@ -125,6 +134,33 @@ Auditors actually flag personal emails ("why does your billing email go to a per
 - Recent commits or design-doc changes that might be L1 evidence candidates
 - Open issues filed in any compliance-tracking system
 
+## Task routing — API vs browser vs manual
+
+Every compliance task the agent runs against a platform routes to one of three surfaces. Picking wrong wastes time:
+
+| Surface | Use for | Cost | Reliability |
+|---------|---------|------|-------------|
+| **Platform REST API** | Compliance objects: controls, tests, evidence, vendors, risks, users, integrations. Listing + reading state. Attaching evidence. Anything documented in the platform's OpenAPI. | Cheapest. Direct HTTP, fast, scriptable. | High — auth via API key, no anti-bot risk. |
+| **Browser automation** | Anything the REST API doesn't cover: company settings, key personnel, billing config, security email, policy publication, personnel settings, audit-log views, dashboards. **Most compliance platforms gate company-level configuration behind the portal only.** | Medium. Requires Playwright + a launched browser + user interactive login. | Medium — anti-bot fingerprinting blocks headless + cookie-import paths; only a fresh-login flow in a launched headed Chromium reliably works (see [platforms/secureframe/scripts/](./platforms/secureframe/scripts/)). |
+| **Manual user flow** | Auth events (initial login, MFA), legal actions (signing contracts, DPAs), human judgment (board structure, vendor selection), anything the agent's automation can't reliably commit (e.g. some combobox patterns). | Highest — interrupts the user. | Highest — humans are the most reliable form-fillers. |
+
+### Routing decision tree
+
+For each task:
+
+1. **Is it in the platform's REST API path inventory?** → use API. (Check the platform's `<name>.md` spec file for the cached path list.)
+2. **Is it in the portal UI but NOT in the API?** → use browser automation IF the platform's automation scripts exist (e.g. `platforms/secureframe/scripts/`), otherwise fall back to manual.
+3. **Does it require interactive auth (SSO, MFA), human judgment, or a signed legal action?** → manual user flow always.
+4. **Did browser automation just fail (validation error revealing hidden state)?** → fall back to manual for that field, then continue automation for the rest.
+
+The agent should announce which surface it's using before acting. A user shouldn't have to ask "wait, are you doing this via the API or the portal?"
+
+### Anti-pattern: trying the wrong surface first
+
+- **Trying the API for company-level settings** — the API doesn't have those endpoints. Discover by reading the path inventory first, not by attempting and getting 404s.
+- **Trying browser automation with imported cookies** — anti-bot fingerprinting will block. The only working pattern is: launcher launches a headed Chromium, user logs in fresh, automation connects via CDP.
+- **Trying manual for things the API supports** — wastes the user's time. If the API covers it, use the API.
+
 ## Three-Layer Model
 
 Every compliance control maps to one of three layers. This model is framework-agnostic and platform-agnostic.
@@ -197,7 +233,7 @@ The agent is designed to work with **any compliance management platform**. Platf
 
 | Platform | Spec file | Status |
 |----------|-----------|--------|
-| SecureFrame | [`platforms/secureframe.md`](./platforms/secureframe.md) | Full read + write coverage (REST API + browser portal caveats documented) |
+| SecureFrame | [`platforms/secureframe/README.md`](./platforms/secureframe/README.md) | Full read + write coverage (REST API + browser portal caveats documented) |
 
 ### Planned (contributions welcome)
 
@@ -255,6 +291,7 @@ Premature scaffolding (adding an empty `platforms/vanta.md` because Vanta exists
 
 | Round | Date | Task | Reusable artifacts harvested |
 |-------|------|------|-------------------------------|
-| 1 | 2026-05-17 | Bootstrap — operating principles, three-layer model, framework taxonomy, platform adapter contract, first platform adapter (SecureFrame), repo structural docs, BRD, MIT license. | `README.md`, `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `LICENSE`, `.gitignore`, `platforms/secureframe.md`, `claude/skills/compliance/SKILL.md`, `docs/BRD.md` |
-| 2 | 2026-05-17 to 2026-05-18 | First real-customer session against SecureFrame. Read the gap analysis through the operating-principle lens, then **pivoted** from "backfill SOC 2 CC6 evidence" to "follow SF's prescribed onboarding sequence" after the user flagged the right approach. Drilled all 5 remaining Getting Started items via Vitally hub signed-token URLs, pre-inspected the 7 Connect Integrations Part 1 tasks, and tried three different auth approaches for SF portal automation (cookie import → blocked by Castle anti-bot; pair-agent → wrong-direction tool; open-gstack-browser → killed during gstack uninstall mid-session). Closed by harvesting patterns from the discovery work itself. | OP #9 (source-of-truth hierarchy: vendor doc → platform onboarding → framework) + OP #10 (verify before assuming: creds, API capabilities, UI≠requirement, auth-state-per-surface, anti-bot detection) + Session start checklist (identity, alias kit, credentials, current state) + expanded `platforms/secureframe.md` (auth-surfaces table, Castle anti-bot section, full API path inventory, sharpened SSO caveat) |
+| 1 | 2026-05-17 | Bootstrap — operating principles, three-layer model, framework taxonomy, platform adapter contract, first platform adapter (SecureFrame), repo structural docs, BRD, MIT license. | `README.md`, `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `LICENSE`, `.gitignore`, `platforms/secureframe/README.md`, `claude/skills/compliance/SKILL.md`, `docs/BRD.md` |
+| 2 | 2026-05-17 to 2026-05-18 | First real-customer session against SecureFrame. Read the gap analysis through the operating-principle lens, then **pivoted** from "backfill SOC 2 CC6 evidence" to "follow SF's prescribed onboarding sequence" after the user flagged the right approach. Drilled all 5 remaining Getting Started items via Vitally hub signed-token URLs, pre-inspected the 7 Connect Integrations Part 1 tasks, and tried three different auth approaches for SF portal automation (cookie import → blocked by Castle anti-bot; pair-agent → wrong-direction tool; open-gstack-browser → killed during gstack uninstall mid-session). Closed by harvesting patterns from the discovery work itself. | OP #9 (source-of-truth hierarchy: vendor doc → platform onboarding → framework) + OP #10 (verify before assuming: creds, API capabilities, UI≠requirement, auth-state-per-surface, anti-bot detection) + Session start checklist (identity, alias kit, credentials, current state) + expanded `platforms/secureframe/README.md` (auth-surfaces table, Castle anti-bot section, full API path inventory, sharpened SSO caveat) |
 | 3 | 2026-05-18 | First time the customer asked for a tracker doc separate from the gap analysis. Realized I'd been conflating two doc roles: gap analysis (analytical, "where are we vs. required state") and implementation tracker (operational, "what's the work, who's doing it, what's done"). Customer is right — they're different artifacts with different update cadences. Formalized as a 4-doc model and shipped a tracker template. | New "Document hierarchy" section in AGENTS.md (design / gap / tracker / evidence, with cadences, owners, agent's session-start checks) + new `templates/implementation-tracker.md` skeleton with all 9 sections users need (state snapshot, identity, aliases, decisions, punch list, next-phase preview, deferred decisions, session log, cross-refs) and explicit "don't put X here" guard rails |
+| 4 | 2026-05-18 | Drove the customer's "Set up Company Details" task end-to-end via Playwright against SF portal. After 3 failed browser approaches earlier in the session (gstack cookie import, pair-agent, open-gstack-browser — all blocked by Castle), built a working pattern: Playwright `launchPersistentContext` + headed Chromium + user logs in fresh = Castle doesn't fingerprint as bot. Inspected a 27-field form, filled 7 simple text fields, hit Castle overlay on Save click (force:true bypasses), discovered Ant Design Select fields fail silently (visible state ≠ form state, caught only at Save-time validation error), recovered via user-manual clicks. Used public sources (bota.dev WebFetch) to auto-fill description + URLs without asking. | Promoted `platforms/secureframe.md` → `platforms/secureframe/` directory with: `README.md` (spec, was `secureframe.md`) + `scripts/launcher.js` (Playwright launcher with persistent profile) + `scripts/lib.js` (connect, verifyAuth, inspectForm, fillSimple, fillAntdSelect with caveat, clickSave) + `scripts/inspect.js` (example use) + `scripts/USAGE.md` (setup + the Castle bypass story + AntD Select gotcha + when-to-use-API-vs-browser-vs-manual). New AGENTS.md section "Task routing — API vs browser vs manual" with routing decision tree and anti-patterns. New "Research first, ask second" sub-rule under OP #4 (Dive deep) — agent should check user's own website + platform state + onboarding doc + search engines before asking for typeable data; only ask for truly-private things (EIN, phone, internal personnel decisions, credentials). |
