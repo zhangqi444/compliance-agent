@@ -76,6 +76,7 @@ See [`AGENTS.md`](./AGENTS.md#contributing-a-new-platform-or-framework) for the 
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Structural model — directory layout, three-layer architecture, platform adapter pattern, AI-tool wrapper pattern, round-based growth model. |
 | [`docs/BRD.md`](./docs/BRD.md) | Business Requirements Document — why this exists, goals, non-goals, stakeholders, requirements, constraints. |
 | [`platforms/`](./platforms/) | Per-platform adapter specs. SecureFrame today; more added per the contribution flow. |
+| [`templates/`](./templates/) | Skeleton docs the agent points users at — currently `implementation-tracker.md`. See the [Document hierarchy](./AGENTS.md#document-hierarchy) section in `AGENTS.md` for what doc types exist and when to create each. |
 | [`claude/skills/compliance/SKILL.md`](./claude/skills/compliance/SKILL.md) | Claude Code skill entry. |
 
 ## License

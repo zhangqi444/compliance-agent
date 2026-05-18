@@ -43,6 +43,7 @@ After any code or design change, self-iterate through this checklist before repo
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Directory layout, adapter pattern, AI-tool wrapper pattern, or three-layer model changes. |
 | [`README.md`](./README.md) | User-facing changes — install, status, repo map. |
 | [`platforms/<name>.md`](./platforms/) | Platform-specific knowledge changes (API auth, endpoints, portal access, gotchas). |
+| [`templates/<name>.md`](./templates/) | Template skeletons the agent points users at (currently `implementation-tracker.md`). Update when the doc-hierarchy model in `AGENTS.md` changes or when a real round surfaces a missing section/guard-rail. |
 | [`docs/BRD.md`](./docs/BRD.md) | Scope, goals, non-goals, or success criteria change. Rare. |
 
 If you touched code or docs and **didn't** update at least one of these, you probably missed something.

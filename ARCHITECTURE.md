@@ -22,6 +22,11 @@ compliance-agent/
 ├── frameworks/                Per-framework deep-dive (added on demand).
 │                              Empty in Round 1 — taxonomy lives in AGENTS.md until a real task needs more.
 │
+├── templates/                 Skeleton docs the agent points users at.
+│   └── implementation-tracker.md  Live tracker template (added Round 3).
+│                              See "Document hierarchy" in AGENTS.md for the 4-doc model
+│                              (design / gap analysis / tracker / evidence) this template fits into.
+│
 └── claude/                    Claude-Code-specific wrapper.
     └── skills/
         └── compliance/

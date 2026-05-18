@@ -143,6 +143,35 @@ Every compliance control maps to one of three layers. This model is framework-ag
 
 A green L1 with empty L3 fails the audit. A green L3 with broken L1 is fraud. Both layers matter; the agent's job is to keep them honest with each other.
 
+## Document hierarchy
+
+Compliance work generates **four distinct kinds of documents**. Don't conflate them — each has a different update cadence, audience, and purpose. Polluting one with another's content makes both hard to use.
+
+| Doc type | Question it answers | Update cadence | Owner | Template |
+|----------|---------------------|----------------|-------|----------|
+| **Design** | "What should our compliance program look like?" — frameworks in scope, customer requirements, target maturity, scope statements | Quarterly or on major scope change | Compliance owner | (one design doc per framework or one master design doc) |
+| **Gap analysis** | "Where are we vs. where we need to be?" — coverage percentages by framework, identified gaps, prioritization | When state materially changes (new audit, new framework, new shipped control) | Compliance owner + eng | (one per scope; framework-by-framework or one master) |
+| **Implementation tracker** | "What's the work to close gaps, who's doing it, what's done?" — punch lists, in-flight decisions, session log, deferred items | Live — every session | Whoever is actively doing the work | [`templates/implementation-tracker.md`](./templates/implementation-tracker.md) |
+| **Evidence** (L3) | "Can we prove it to an auditor?" — test artifacts, control attestations, audit packages | Live — accumulates in the platform | Compliance owner | The compliance platform itself; no markdown template |
+
+### Why the distinction matters
+
+- Polluting the **gap analysis** with tracker content (in-flight decisions, today's punch list) makes the gap state hard to read at a glance and makes "what's the current coverage?" require parsing through transient stuff.
+- Polluting the **tracker** with deep analytical sections (control mappings, framework cross-references) makes the live work hard to navigate and creates two competing sources of truth.
+- Treating **evidence** as just another markdown doc loses the platform's primary value (automated test attachment, evidence freshness tracking, attestation surface, auditor packaging).
+- A missing **design** doc is the silent killer: teams jump to gap analysis without first agreeing on which frameworks are even in scope, then spend weeks on coverage that doesn't matter.
+
+### The agent's job
+
+At session start, the agent should check which of these docs exist and offer to create missing ones using the templates in `templates/`. Specifically:
+
+1. **No design doc** → ask which frameworks are in scope and why. Offer to draft a design doc or point at relevant per-framework design docs.
+2. **No gap analysis** → ask what frameworks the user wants to assess. Offer to bootstrap one with framework requirement lists.
+3. **No implementation tracker** → propose creating one from the template; this is where session-to-session continuity lives.
+4. **Evidence in the platform** → verify the agent has access (REST API creds at minimum) and surface freshness data.
+
+If the user already has docs but they're conflated (e.g. tracker content mixed into gap analysis), surface that and propose a split. Never silently split them without approval.
+
 ## Frameworks the agent understands
 
 The agent is designed to work with **any compliance framework**. Framework-specific quirks live in `frameworks/<name>.md` (added on demand, only when a task needs detail beyond the categories below).
@@ -228,3 +257,4 @@ Premature scaffolding (adding an empty `platforms/vanta.md` because Vanta exists
 |-------|------|------|-------------------------------|
 | 1 | 2026-05-17 | Bootstrap — operating principles, three-layer model, framework taxonomy, platform adapter contract, first platform adapter (SecureFrame), repo structural docs, BRD, MIT license. | `README.md`, `AGENTS.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `LICENSE`, `.gitignore`, `platforms/secureframe.md`, `claude/skills/compliance/SKILL.md`, `docs/BRD.md` |
 | 2 | 2026-05-17 to 2026-05-18 | First real-customer session against SecureFrame. Read the gap analysis through the operating-principle lens, then **pivoted** from "backfill SOC 2 CC6 evidence" to "follow SF's prescribed onboarding sequence" after the user flagged the right approach. Drilled all 5 remaining Getting Started items via Vitally hub signed-token URLs, pre-inspected the 7 Connect Integrations Part 1 tasks, and tried three different auth approaches for SF portal automation (cookie import → blocked by Castle anti-bot; pair-agent → wrong-direction tool; open-gstack-browser → killed during gstack uninstall mid-session). Closed by harvesting patterns from the discovery work itself. | OP #9 (source-of-truth hierarchy: vendor doc → platform onboarding → framework) + OP #10 (verify before assuming: creds, API capabilities, UI≠requirement, auth-state-per-surface, anti-bot detection) + Session start checklist (identity, alias kit, credentials, current state) + expanded `platforms/secureframe.md` (auth-surfaces table, Castle anti-bot section, full API path inventory, sharpened SSO caveat) |
+| 3 | 2026-05-18 | First time the customer asked for a tracker doc separate from the gap analysis. Realized I'd been conflating two doc roles: gap analysis (analytical, "where are we vs. required state") and implementation tracker (operational, "what's the work, who's doing it, what's done"). Customer is right — they're different artifacts with different update cadences. Formalized as a 4-doc model and shipped a tracker template. | New "Document hierarchy" section in AGENTS.md (design / gap / tracker / evidence, with cadences, owners, agent's session-start checks) + new `templates/implementation-tracker.md` skeleton with all 9 sections users need (state snapshot, identity, aliases, decisions, punch list, next-phase preview, deferred decisions, session log, cross-refs) and explicit "don't put X here" guard rails |
