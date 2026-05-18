@@ -104,6 +104,34 @@ The agent's [task routing principle](../../../AGENTS.md#task-routing-api-vs-brow
 - [`launcher.js`](./launcher.js) — Long-running Playwright launcher with persistent profile
 - [`lib.js`](./lib.js) — Reusable helpers: connect, verifyAuth, inspectForm, fillSimple, fillAntdSelect, clickSave
 - [`inspect.js`](./inspect.js) — Example script: navigate + inspect form structure
+- [`tick-onboarding-task.js`](./tick-onboarding-task.js) — Tick a task as complete in the Vitally onboarding hub (separate platform from `app.secureframe.com` — see below)
+
+## Ticking onboarding tasks (Vitally hub)
+
+SF's onboarding plan lives in **Vitally** (`secureframe.hub.vitally.io`), not the main app. It's a separate auth model: signed-token URLs (`?token=eyJ...&scope=externalUser`) that expire in ~24h.
+
+`tick-onboarding-task.js` does the navigate + find task + click checkbox + verify flow:
+
+```bash
+# Tick "Set up Company Details" as complete
+node tick-onboarding-task.js \
+  --url "https://secureframe.hub.vitally.io/docs/<HUB_ID>?token=eyJ..." \
+  --title "Set up Company Details"
+
+# Dry run (find task, verify state, but don't click)
+node tick-onboarding-task.js --url <signed-url> --title "Log into Secureframe" --dry-run
+```
+
+The script is idempotent — re-running on an already-completed task exits 0 without re-clicking.
+
+**Vitally CSS class names** (subject to change as Vitally updates their UI) are documented in the script's `VITALLY_SELECTORS` constant. If selectors break, update them there and the script keeps working.
+
+**Token lifecycle**: tokens are session-scoped, expire ~24h after issue. To get a fresh one:
+1. Open the Vitally hub URL in the user's authenticated browser
+2. Copy the full URL (with `?token=…` query string) from the address bar
+3. Pass to the script via `--url`
+
+This is the **only** Vitally-specific script for now. If/when other tasks need Vitally-side automation (like reading the phase % programmatically, or detecting new tasks), they go in this directory too.
 
 ## Future scripts (added when a real round needs them)
 
@@ -111,5 +139,6 @@ The agent's [task routing principle](../../../AGENTS.md#task-routing-api-vs-brow
 - Policy publication (multi-step: upload PDF, set effective date, click Publish)
 - Evidence attachment (POST via REST is preferred; browser only for portal-only evidence types)
 - Test refresh (cron-triggered batch refresh of stale tests)
+- Vitally phase status snapshot (read all phase % + per-task completion state into a JSON file for the tracker)
 
 Add only after a manual round has been done at least once.

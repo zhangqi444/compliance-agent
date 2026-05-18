@@ -39,7 +39,7 @@ SecureFrame adapter for `compliance-agent`. Read [`../AGENTS.md`](../AGENTS.md) 
 ### Core endpoints (manual-use cheat sheet)
 
 | Action | Endpoint | Notes |
-|--------|----------|-------|
+| -------- | ---------- | ------- |
 | List frameworks | `GET /frameworks` | Returns enabled frameworks with control + requirement counts. |
 | List controls | `GET /controls?page=N&per_page=100` | Paginate to get all. |
 | Inspect control | `GET /controls/:id` | Includes tests, evidence, framework requirements. |
@@ -101,7 +101,7 @@ If a task touches any of the above, plan for portal-driven work (per OP #10 — 
 | `https://app.secureframe.com/policies` | Policy publication |
 | `https://app.secureframe.com/personnel` | Personnel records, training, access reviews |
 | `https://app.secureframe.com/company-settings/details` | **Company Details** tab — entity type, country/state of incorporation, address, EIN, founded year, description, ISM, work mode, security/billing emails, public-facing URLs (terms, privacy, careers, security commitment, update URL). Discovered Round 4. |
-| `https://app.secureframe.com/company-settings/configurations` | Configurations tab (sibling of `/details`) — billing info, key personnel, Labs, SecurityScorecard, session timeout. *Probable path — verified by avatar menu reference, not yet directly navigated._ |
+| `https://app.secureframe.com/company-settings/configurations` | Configurations tab (sibling of `/details`) — billing info, key personnel, Labs, SecurityScorecard, session timeout. *Probable path — verified by avatar menu reference, not yet directly navigated.* |
 
 **Discovery note**: SF is a React SPA. Many URL guesses (`/settings`, `/company`, `/admin/company`, `/account`) return HTTP 200 with the SPA shell but the client-side router falls back to `/dashboard`. The valid paths are discovered by clicking through the portal (Avatar dropdown, side nav) and reading the resulting URL. **Add newly-discovered paths to this table as you find them** — the table is the canonical reference for the agent.
 
@@ -139,6 +139,20 @@ SecureFrame publishes onboarding and implementation docs on `secureframe.hub.vit
 - **Doc fetches require signed-token URLs**: `?token=eyJ…` with `scope: externalUser` in the JWT.
 - The anonymous JWT scope you get from the bare index URL **cannot read individual docs.**
 - **To get a working URL**: open the doc in your authenticated browser, copy the URL from the address bar — the signed token is in the query string. The token expires; re-copy when it does.
+
+### Ticking onboarding tasks programmatically
+
+Once you've completed a task in the SF portal (e.g. "Set up Company Details"), you also need to tick it in the Vitally onboarding doc so the phase % advances and the Implementation Specialist sees progress.
+
+Use [`scripts/tick-onboarding-task.js`](./scripts/tick-onboarding-task.js):
+
+```bash
+node platforms/secureframe/scripts/tick-onboarding-task.js \
+  --url "https://secureframe.hub.vitally.io/docs/<HUB_ID>?token=eyJ..." \
+  --title "Set up Company Details"
+```
+
+The script is idempotent (re-running on an already-ticked task is a no-op). Handles the Vitally CSS class structure (`.task__TaskInner__o1VC9` row, `.taskBtn__TaskInner__` checkbox button) and verifies the `.completed__TaskInner__` class lands on the row after the click. See [`scripts/USAGE.md`](./scripts/USAGE.md#ticking-onboarding-tasks-vitally-hub) for full docs.
 
 ## Implementation Specialist
 
