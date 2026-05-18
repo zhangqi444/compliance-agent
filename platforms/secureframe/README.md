@@ -94,11 +94,16 @@ If a task touches any of the above, plan for portal-driven work (per OP #10 — 
 
 | URL | Use |
 |-----|-----|
+| `https://app.secureframe.com/dashboard` | Landing page after login |
 | `https://app.secureframe.com/frameworks` | Framework status overview |
 | `https://app.secureframe.com/controls` | Control list, evidence attachment UI |
 | `https://app.secureframe.com/integrations` | Connection management |
 | `https://app.secureframe.com/policies` | Policy publication |
 | `https://app.secureframe.com/personnel` | Personnel records, training, access reviews |
+| `https://app.secureframe.com/company-settings/details` | **Company Details** tab — entity type, country/state of incorporation, address, EIN, founded year, description, ISM, work mode, security/billing emails, public-facing URLs (terms, privacy, careers, security commitment, update URL). Discovered Round 4. |
+| `https://app.secureframe.com/company-settings/configurations` | Configurations tab (sibling of `/details`) — billing info, key personnel, Labs, SecurityScorecard, session timeout. *Probable path — verified by avatar menu reference, not yet directly navigated._ |
+
+**Discovery note**: SF is a React SPA. Many URL guesses (`/settings`, `/company`, `/admin/company`, `/account`) return HTTP 200 with the SPA shell but the client-side router falls back to `/dashboard`. The valid paths are discovered by clicking through the portal (Avatar dropdown, side nav) and reading the resulting URL. **Add newly-discovered paths to this table as you find them** — the table is the canonical reference for the agent.
 
 ### SSO + Castle anti-bot
 
