@@ -213,6 +213,82 @@ After patching the policy, AWS IAM changes propagate in **~30 sec to 2 min**. Do
 
 In Round 7 we patched `kms:GetKeyRotationStatus` across 3 AWS accounts (dev/gamma/prod) for one customer using `patch-permissions-slot.sh`. The action was added in alphabetical order between `es:` and `ses:` in the existing single-statement policy. SF synced to "Successful" within a few minutes.
 
+## Personnel & Unlinked Accounts (Phase 3 work)
+
+The Personnel page (`/personnel`) auto-populates from connected integrations (especially Google Workspace HRIS). Each entry needs a **Type** assignment plus optional **scope** designation.
+
+### Categorize Personnel — 3 modal options (NOT 4)
+
+SF's "Categorize personnel" modal exposes three radio choices:
+
+| Choice | Meaning |
+|--------|---------|
+| **In scope employee** | Employee who touches in-scope systems. Default for engineers/leadership. |
+| **In scope contractor** | Contractor who touches production. Auditor reviews their access. |
+| **Out of scope contractor** | Contractor NOT in audit scope (advisors, external consultants, design-only). |
+
+**Not** in the modal: `Non-personnel`, `Deactivate`. Those are separate flows:
+
+- **Non-personnel** — set via the row's kebab menu (3 dots) → "Move to non-personnel". Also available as a separate tab on the Personnel page.
+- **Deactivate** — kebab menu → "Deactivate". Removes from active personnel without deleting the record.
+
+Script: [`scripts/categorize-personnel.js`](./scripts/categorize-personnel.js) handles the 3-modal-option flow via `--name "<full name>" --type "<one of the 3>"` or `--batch` from stdin.
+
+### Unlinked Accounts — significantly more complex than it looks
+
+The "Link Unlinked Accounts" Vitally task is **one task** but SF's Unlinked Accounts page (`/personnel/unlinked-accounts`) typically lists 10-30+ accounts found across connected integrations (GitHub, AWS, Slack, Zoom, etc.). Each row has two actions:
+
+| Action | What it does | Form-fill required? |
+|--------|--------------|---------------------|
+| **Link to existing** | Match the unlinked account to a person already in Personnel | Yes — picker dialog, search/select |
+| **Mark non-personnel** | Create a new Non-personnel entry from this account | **Yes — full form**: First name, Last name, **Work email (Required)**, Connected account |
+
+The `Work email (Required)` field on Mark Non-personnel is a frequent footgun for service accounts (CI bots, AWS admin roles, API keys) that don't HAVE a work email. Three approaches:
+
+1. **Synthesize**: invent `bota-admin@<domain>`, `bedrock@<domain>` etc. SF accepts. But these emails don't resolve.
+2. **Single placeholder**: create `compliance-noreply@<domain>` alias and reuse. SF may reject duplicates across rows.
+3. **Skip**: leave service accounts in Unlinked Accounts; document as known-service-account list outside SF; auditor reviews the list directly.
+
+Most defensible: **#3**. The `Work email Required` field is intended for cases where the non-personnel IS a person (external auditor, vendor contact). Forcing it on service accounts creates fake-email proliferation.
+
+### Personnel page tabs
+
+| Tab | Purpose |
+|-----|---------|
+| Active | Default view — active personnel with assignments |
+| Inactive | Deactivated personnel (kept for audit history, no task assignments) |
+| Non-personnel | Service accounts, contractors with no compliance scope, external auditors |
+| Auditors | Auditor-firm personnel (separate from regular non-personnel) |
+
+## Policy lifecycle (Phase 4 work)
+
+SF auto-seeds policy templates when frameworks are enabled. Typical counts:
+
+| Frameworks enabled | Policies seeded |
+|--------------------|-----------------|
+| SOC 2 only | ~18 |
+| + HIPAA | ~22 (adds HIPAA-specific + addendums) |
+| + ISO 27001 | ~27 (adds ISMS-* policies) |
+| + ISO 42001 | ~32 (adds AI Policy + AIMS Manual) |
+
+All start as **Draft**. To publish each:
+
+1. **Read** the SF template (5-15 pages of legal/policy language per policy)
+2. **Customize** placeholders ({{Company Name}}, addresses, designated officers, security email, etc.)
+3. **Assign Owner** — accountable person (typically the ISM for most security-related policies)
+4. **Set Acceptance** — which Personnel groups must acknowledge (e.g. all Employees for Code of Conduct, Engineering only for Secure Development Policy)
+5. **Publish** — locks the version; future edits create new versions
+
+### Realistic effort
+
+20-60 min per policy if reviewed properly. **For 32 policies: 10-30 hours.** Not a one-session activity.
+
+### Defer-to-Implementation-Specialist is a legitimate pattern
+
+Customers in early onboarding shouldn't pre-empt Bhoomika's policy review on the next call — that's literally what the Implementation Specialist is for. The agent should surface this option rather than trying to bulk-publish.
+
+**Anti-pattern**: bulk-publishing all 32 as-is. SF's templates have generic language that may not match the customer's actual operations (e.g. "physical office security" for fully-remote teams; "background check process" when one doesn't exist yet). Audit-time discovery of policy-vs-practice mismatches is expensive.
+
 ## Common gotchas
 
 1. **"Unhealthy" ≠ broken.** Most unhealthy controls are unhealthy because a required integration (HRIS, SSO, endpoint management) isn't connected. Wire integrations first, then re-evaluate the count.
