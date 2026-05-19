@@ -105,6 +105,7 @@ The agent's [task routing principle](../../../AGENTS.md#task-routing-api-vs-brow
 - [`lib.js`](./lib.js) — Reusable helpers: connect, verifyAuth, inspectForm, fillSimple, fillAntdSelect, clickSave
 - [`inspect.js`](./inspect.js) — Example script: navigate + inspect form structure
 - [`tick-onboarding-task.js`](./tick-onboarding-task.js) — Tick a task as complete in the Vitally onboarding hub (separate platform from `app.secureframe.com` — see below)
+- [`read-onboarding-loom.js`](./read-onboarding-loom.js) — Read the transcript of a Loom orientation video (closes signup modal, clicks Transcript tab, extracts time-stamped segments). Lets the agent "watch" the video in seconds.
 
 ## Ticking onboarding tasks (Vitally hub)
 
