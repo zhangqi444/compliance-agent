@@ -171,6 +171,48 @@ Onboarding progression milestones:
 
 The agent should know which phase the user's org is in before recommending integrations or evidence attachments.
 
+## AWS integration — the customer-editable permissions slot
+
+When SF connects to an AWS account, it deploys (via CloudFormation StackSet) a role named `SecureframeOrgRole-<random-id>` with two policies attached:
+
+| Policy | Type | Manager | Purpose |
+|--------|------|---------|---------|
+| `SecurityAudit` | AWS-managed | AWS | Base read permissions across most AWS services. SF's foundation. |
+| `SecureframeAdditionalPermissions` | Inline on the role | **Customer (editable)** | Anything SF needs that isn't in `SecurityAudit`. SF seeds this slot from their CloudFormation template; customers extend it via the IAM Console or CLI. |
+
+The inline policy has a single statement with `Sid: PermissionsNotIncludedInSecurityAudit`, a list of Actions, `Resource: "*"`, `Effect: Allow`. SF's template seeds it with ~11 actions; over time SF discovers more permissions they need and updates the template — but **existing customers' inline policies don't auto-update** because the slot is customer-managed.
+
+### Symptom: missing-permission errors
+
+SF surfaces these as "Partially successful" sync status with a "View errors" link. The error format:
+
+```
+operation error <SERVICE>: <API>, https response error StatusCode: 400,
+RequestID: <uuid>, api error AccessDeniedException: User: arn:aws:sts::<ACCOUNT>:assumed-role/SecureframeOrgRole-<ID>/aws-go-sdk-<NUM>
+is not authorized to perform: <ACTION> on resource: <ARN>
+because no resource-based policy allows the <ACTION> action
+```
+
+Parse out: `<ACCOUNT>` (the AWS account ID), `<ID>` (the SF role suffix, identifies which SF customer install), `<ACTION>` (the IAM action that needs adding).
+
+### Fix paths
+
+| Path | Use when | Effort |
+|------|----------|--------|
+| **A. Per-account CLI patch** (`scripts/patch-permissions-slot.sh`) | Narrow gap, known accounts, one or two missing actions | ~30 sec per account |
+| **B. Redeploy SF's CloudFormation StackSet** (via SF portal → AWS integration → Update template) | Widespread gap (most/all accounts in your AWS org), or you want SF's template to be source of truth | ~5 min, propagates to all accounts |
+| **C. Console** (IAM → role → SecureframeAdditionalPermissions → Edit → add action → Save) | One-off, no CLI access, no IaC tracking needed | ~5 clicks |
+
+Per the agent's [task routing principle](../../AGENTS.md#task-routing--api-vs-browser-vs-manual): treat the inline-policy edit as a **vendor procedure**, not a "local infra mutation" (the slot is explicitly designed by SF for customer edits). It's distinct from ad-hoc Terraform drift on application infra, which should always go through CI/CD.
+
+### IAM propagation timing
+
+After patching the policy, AWS IAM changes propagate in **~30 sec to 2 min**. Don't re-trigger SF sync immediately — wait, then retry, or just let SF's next auto-sync (~hourly) pick it up.
+
+### Real example (this repo)
+
+In Round 7 we patched `kms:GetKeyRotationStatus` across 3 AWS accounts (dev/gamma/prod) for one customer using `patch-permissions-slot.sh`. The action was added in alphabetical order between `es:` and `ses:` in the existing single-statement policy. SF synced to "Successful" within a few minutes.
+
 ## Common gotchas
 
 1. **"Unhealthy" ≠ broken.** Most unhealthy controls are unhealthy because a required integration (HRIS, SSO, endpoint management) isn't connected. Wire integrations first, then re-evaluate the count.
