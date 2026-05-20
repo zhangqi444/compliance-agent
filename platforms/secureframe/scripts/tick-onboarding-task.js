@@ -18,6 +18,9 @@
 //   node tick-onboarding-task.js --url <signed-token-url> --title "Set up Company Details"
 //   node tick-onboarding-task.js --url <signed-token-url> --title "Log into Secureframe" --dry-run
 //
+//   # Batch (one navigation, multiple ticks — much faster than one-shot per task):
+//   node tick-onboarding-task.js --url <signed-token-url> --titles "A,B,C"
+//
 // Exit codes:
 //   0 = ticked successfully (or already-complete; idempotent)
 //   1 = error (URL missing, task title not found, Vitally rendering issue)
@@ -34,11 +37,18 @@ const getArg = (n, d) => {
 
 const VITALLY_URL = getArg('url', null);
 const TASK_TITLE = getArg('title', null);
+const TASK_TITLES_CSV = getArg('titles', null);
 const CDP_URL = getArg('cdp', 'http://localhost:9333');
 const DRY_RUN = args.includes('--dry-run');
 
-if (!VITALLY_URL || !TASK_TITLE) {
-  console.error('Usage: node tick-onboarding-task.js --url <vitally-signed-url> --title "<task title>" [--dry-run] [--cdp http://localhost:9333]');
+const TITLES = TASK_TITLES_CSV
+  ? TASK_TITLES_CSV.split(',').map((s) => s.trim()).filter(Boolean)
+  : TASK_TITLE ? [TASK_TITLE] : [];
+
+if (!VITALLY_URL || TITLES.length === 0) {
+  console.error('Usage:');
+  console.error('  node tick-onboarding-task.js --url <vitally-signed-url> --title "<task title>" [--dry-run] [--cdp http://localhost:9333]');
+  console.error('  node tick-onboarding-task.js --url <vitally-signed-url> --titles "A,B,C"');
   process.exit(1);
 }
 
@@ -67,110 +77,101 @@ const VITALLY_SELECTORS = {
   await page.goto(VITALLY_URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForTimeout(3500); // SPA hydration
 
-  // BEFORE state
-  const before = await page.evaluate(({ title, selectors }) => {
-    const titleBtns = Array.from(document.querySelectorAll(selectors.taskTitleButton));
-    const target = titleBtns.find((b) => (b.textContent || '').trim() === title);
-    if (!target) {
-      const all = titleBtns.map((b) => (b.textContent || '').trim()).slice(0, 30);
-      return { error: 'task title not found', availableTitles: all };
-    }
-    const row = target.closest(selectors.taskRow);
-    if (!row) return { error: 'row not found' };
-    const completed = new RegExp(selectors.completedRow).test(row.className || '');
-    return { foundTitle: true, completed };
-  }, { title: TASK_TITLE, selectors: VITALLY_SELECTORS });
+  const results = []; // { title, status: 'ticked'|'already-done'|'not-found'|'no-checkbox'|'failed' }
 
-  console.log('[tick] BEFORE:', JSON.stringify(before));
+  for (const title of TITLES) {
+    // BEFORE state for this task
+    const before = await page.evaluate(({ title, selectors }) => {
+      const titleBtns = Array.from(document.querySelectorAll(selectors.taskTitleButton));
+      const target = titleBtns.find((b) => (b.textContent || '').trim() === title);
+      if (!target) {
+        const all = titleBtns.map((b) => (b.textContent || '').trim()).slice(0, 30);
+        return { error: 'task title not found', availableTitles: all };
+      }
+      const row = target.closest(selectors.taskRow);
+      if (!row) return { error: 'row not found' };
+      const completed = new RegExp(selectors.completedRow).test(row.className || '');
+      return { foundTitle: true, completed };
+    }, { title, selectors: VITALLY_SELECTORS });
 
-  if (before.error) {
-    console.error(`[tick] ERROR: ${before.error}`);
-    if (before.availableTitles) {
-      console.error(`[tick] Available titles on page: ${JSON.stringify(before.availableTitles, null, 2)}`);
-    }
-    await page.close();
-    await browser.close().catch(() => {});
-    process.exit(1);
-  }
+    console.log(`[tick] "${title}" BEFORE:`, JSON.stringify(before));
 
-  if (before.completed) {
-    console.log('[tick] Task is already completed — nothing to do (idempotent).');
-    await page.close();
-    await browser.close().catch(() => {});
-    process.exit(0);
-  }
-
-  if (DRY_RUN) {
-    console.log('[tick] --dry-run set: would click checkbox but stopping here.');
-    await page.close();
-    await browser.close().catch(() => {});
-    process.exit(0);
-  }
-
-  // Click the checkbox button in the task row
-  console.log('[tick] clicking checkbox...');
-  const clickResult = await page.evaluate(({ title, selectors }) => {
-    const titleBtns = Array.from(document.querySelectorAll(selectors.taskTitleButton));
-    const target = titleBtns.find((b) => (b.textContent || '').trim() === title);
-    const row = target.closest(selectors.taskRow);
-    const rowButtons = Array.from(row.querySelectorAll('button'));
-
-    // The checkbox is the row button that:
-    //  - is NOT the title button (taskName__)
-    //  - has an icon (SVG)
-    //  - is typically the first button in the row
-    const checkbox = rowButtons.find((b) => {
-      const cls = b.className || '';
-      return cls.startsWith('taskBtn__TaskInner__') ||
-        (!cls.includes('taskName__TaskInner__') && b.querySelector('svg'));
-    });
-
-    if (!checkbox) {
-      return {
-        error: 'no checkbox found',
-        candidates: rowButtons.map((b, i) => ({
-          idx: i,
-          text: (b.textContent || '').trim().slice(0, 30),
-          classes: (b.className || '').slice(0, 80),
-        })),
-      };
+    if (before.error) {
+      console.error(`[tick] ERROR for "${title}": ${before.error}`);
+      if (before.availableTitles && TITLES.length === 1) {
+        console.error(`[tick] Available titles on page: ${JSON.stringify(before.availableTitles, null, 2)}`);
+      }
+      results.push({ title, status: 'not-found' });
+      continue;
     }
 
-    checkbox.click();
-    return { clicked: true, clickedClasses: (checkbox.className || '').slice(0, 80) };
-  }, { title: TASK_TITLE, selectors: VITALLY_SELECTORS });
+    if (before.completed) {
+      console.log(`[tick] "${title}" already completed (idempotent skip).`);
+      results.push({ title, status: 'already-done' });
+      continue;
+    }
 
-  if (clickResult.error) {
-    console.error('[tick] ERROR: could not find checkbox button');
-    console.error(JSON.stringify(clickResult, null, 2));
-    await page.close();
-    await browser.close().catch(() => {});
-    process.exit(2);
+    if (DRY_RUN) {
+      console.log(`[tick] --dry-run: would click "${title}".`);
+      results.push({ title, status: 'dry-run' });
+      continue;
+    }
+
+    const clickResult = await page.evaluate(({ title, selectors }) => {
+      const titleBtns = Array.from(document.querySelectorAll(selectors.taskTitleButton));
+      const target = titleBtns.find((b) => (b.textContent || '').trim() === title);
+      const row = target.closest(selectors.taskRow);
+      const rowButtons = Array.from(row.querySelectorAll('button'));
+      const checkbox = rowButtons.find((b) => {
+        const cls = b.className || '';
+        return cls.startsWith('taskBtn__TaskInner__') ||
+          (!cls.includes('taskName__TaskInner__') && b.querySelector('svg'));
+      });
+      if (!checkbox) {
+        return {
+          error: 'no checkbox found',
+          candidates: rowButtons.map((b, i) => ({
+            idx: i,
+            text: (b.textContent || '').trim().slice(0, 30),
+            classes: (b.className || '').slice(0, 80),
+          })),
+        };
+      }
+      checkbox.click();
+      return { clicked: true };
+    }, { title, selectors: VITALLY_SELECTORS });
+
+    if (clickResult.error) {
+      console.error(`[tick] no checkbox for "${title}":`, JSON.stringify(clickResult, null, 2));
+      results.push({ title, status: 'no-checkbox' });
+      continue;
+    }
+
+    await page.waitForTimeout(1800);
+
+    const after = await page.evaluate(({ title, selectors }) => {
+      const target = Array.from(document.querySelectorAll(selectors.taskTitleButton))
+        .find((b) => (b.textContent || '').trim() === title);
+      const row = target?.closest(selectors.taskRow);
+      return { completed: row && new RegExp(selectors.completedRow).test(row.className || '') };
+    }, { title, selectors: VITALLY_SELECTORS });
+
+    if (after.completed) {
+      console.log(`[tick] ✓ "${title}" ticked.`);
+      results.push({ title, status: 'ticked' });
+    } else {
+      console.error(`[tick] ✗ "${title}" click happened but row not marked complete.`);
+      results.push({ title, status: 'failed' });
+    }
   }
 
-  await page.waitForTimeout(2500);
+  console.log('\n[tick] SUMMARY:');
+  console.log(JSON.stringify(results, null, 2));
 
-  // AFTER state
-  const after = await page.evaluate(({ title, selectors }) => {
-    const titleBtns = Array.from(document.querySelectorAll(selectors.taskTitleButton));
-    const target = titleBtns.find((b) => (b.textContent || '').trim() === title);
-    const row = target?.closest(selectors.taskRow);
-    return {
-      completed: row && new RegExp(selectors.completedRow).test(row.className || ''),
-    };
-  }, { title: TASK_TITLE, selectors: VITALLY_SELECTORS });
-
-  console.log('[tick] AFTER:', JSON.stringify(after));
-
-  if (after.completed) {
-    console.log(`[tick] ✓ Task "${TASK_TITLE}" is now marked complete.`);
-  } else {
-    console.error(`[tick] ✗ Click happened but task is still not marked complete. Vitally may have rejected the click or rendered differently.`);
-  }
-
+  const allOk = results.every((r) => r.status === 'ticked' || r.status === 'already-done' || r.status === 'dry-run');
   await page.close();
   await browser.close().catch(() => {});
-  process.exit(after.completed ? 0 : 1);
+  process.exit(allOk ? 0 : 1);
 })().catch((err) => {
   console.error('[tick] fatal:', err.message);
   process.exit(1);

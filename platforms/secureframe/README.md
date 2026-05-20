@@ -260,6 +260,75 @@ Most defensible: **#3**. The `Work email Required` field is intended for cases w
 | Non-personnel | Service accounts, contractors with no compliance scope, external auditors |
 | Auditors | Auditor-firm personnel (separate from regular non-personnel) |
 
+## Personnel access roles & Onboarding settings (Phase 5 work)
+
+Phase 5 in SF's onboarding plan is **Configure Personnel Settings** — six tasks covering RBAC roles, group assignments, employee onboarding config, email notifications, invites, and background checks. Two patterns surfaced as reliably automatable.
+
+### Personnel access roles — detail page Edit form
+
+The Personnel index (`/personnel`) lists a row per person but the Access role column there is **read-only**. To change it, click into the row → `/personnel/{uuid}/view/details` → click `Edit` button → `/personnel/{uuid}/view/edit`. The edit form contains an "Access role" combobox with three options:
+
+| Option | Use |
+|--------|-----|
+| **Admin** | Full SF access within the org. Default for security/compliance leads. |
+| **Auditor** | Read-only audit view. For auditor firm members invited via the Auditors tab. |
+| **Super Admin** | Owner-level. Includes billing + destructive actions. Usually reserved for one person. |
+
+Defaults: no Access role (N/A) — personnel still appear in compliance tasks (training, policy acknowledgment) but cannot log into the SF portal as admins. Assign Admin to anyone who needs to manage controls/policies/evidence; leave others as N/A (least privilege).
+
+**Success signal**: after clicking Save, the URL flips back from `/view/edit` to `/view/details`. More reliable than DOM polling for confirmation text — the URL change is atomic and synchronous with the server-side write.
+
+```js
+// After Save click, wait then check:
+const ok = page.url().endsWith('/view/details');
+```
+
+### Personnel Settings — auto-save (no Save button)
+
+`/personnel/personnel-settings/{roles|groups|onboarding|email-filtering|email-notifications}` is structured as 5 tabs of forms. **The Onboarding tab (and likely most settings tabs) auto-saves on selection change** — there is no `Save` / `Apply` button after the controls.
+
+Implication: don't grep for a Save button after picking an option. Instead, give the network a beat (≥800ms), close any popup with `Escape`, reload the page, and re-read the field to confirm persistence.
+
+Example — set "Groups with Agent installation" to Employees:
+
+```
+1. open Personnel Settings → Onboarding tab
+2. click "Groups with Agent installation" combobox
+3. click "Employees" option in popup
+4. press Escape (close popup)
+5. wait 1s
+6. reload page
+7. re-read the field — should show "Employees" tag
+```
+
+If a Save button IS present (e.g., on Roles tab when creating a custom role), the auto-save assumption is wrong for that surface — read the form before assuming.
+
+### AntD Select reliability split: small enums work, large user pickers fail
+
+Cumulative experience across Rounds 4/8/9:
+
+| Combobox kind | Reliability | Example |
+|---------------|-------------|---------|
+| **Small enum** (≤5 options, known list) | High — direct click works | Access role (3), Country (~250 but static), Personnel type (3) |
+| **Async user picker** (search-as-you-type, async results) | **Low** — Playwright `locator(...).click({timeout:5000})` times out consistently | Policy Owner, Group Member adder, Vendor contact |
+
+Theory: large pickers debounce the search input and lazy-render results in a portaled overlay outside the form's DOM subtree, so the selector that matches "this combobox's option" doesn't see them at all. Fall back to manual user clicks for async pickers.
+
+### Vitally Phase 5 task split
+
+Of the 6 Phase 5 Vitally tasks, only 3 are pure SF state changes the agent can flip directly:
+
+| Vitally task | Type | Agent can automate? |
+|--------------|------|---------------------|
+| Review and Assign Roles (RBAC) | SF state (Personnel detail edit form) | Yes — via the access-role pattern above |
+| Assign Personnel to Groups | SF state (auto-populated from personnel type) | Mostly yes — verify groups exist |
+| Employee Onboarding | SF state (Onboarding tab auto-save) | Yes |
+| Access your own Employee Onboarding | User self-action (log in as personnel, walk through training) | **No** — blocked on policies being Published |
+| Set Email Notifications + Invite Personnel | Mixed (defaults review + outbound invites) | Partial — invites should wait for published policies |
+| Initiate Background Checks | Vendor onboarding (no SF-native vendor) | **No** — needs external vendor selection |
+
+Phase 5 closure is honestly ~50%, not 100% — don't tick the un-actionable ones to inflate the percentage.
+
 ## Policy lifecycle (Phase 4 work)
 
 SF auto-seeds policy templates when frameworks are enabled. Typical counts:

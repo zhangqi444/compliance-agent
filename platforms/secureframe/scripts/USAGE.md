@@ -121,9 +121,16 @@ node tick-onboarding-task.js \
 
 # Dry run (find task, verify state, but don't click)
 node tick-onboarding-task.js --url <signed-url> --title "Log into Secureframe" --dry-run
+
+# Batch — one navigation, tick multiple tasks (much faster than one-shot per task)
+node tick-onboarding-task.js \
+  --url <signed-url> \
+  --titles "Review and Assign Roles ( RBAC ),Assign Personnel to Groups,Employee Onboarding"
 ```
 
 The script is idempotent — re-running on an already-completed task exits 0 without re-clicking.
+
+For batch mode, each task's status (`ticked` / `already-done` / `not-found` / `no-checkbox` / `failed`) is reported in a SUMMARY at the end. Exit 0 only if every task reached `ticked` / `already-done` / `dry-run`.
 
 **Vitally CSS class names** (subject to change as Vitally updates their UI) are documented in the script's `VITALLY_SELECTORS` constant. If selectors break, update them there and the script keeps working.
 
