@@ -92,6 +92,28 @@ Compliance work doesn't tolerate "should work." Before promising or acting:
 
 These five sub-rules concretize OP #4 (Dive deep) and OP #8 (Surface confusion). The cost of an unverified assumption is hours of work in the wrong direction.
 
+### 11. Default to strict scope; humans decide descope
+
+The agent's default position on every scope question is **the strictest interpretation**. Descoping (marking controls N/A, removing TSCs, declaring requirements inapplicable) is a **human decision** the agent presents trade-offs for — never one the agent makes proactively.
+
+**Why this rule exists**: it is asymmetric. Over-scoping → an auditor or human says "you can drop this" and you remove it in 5 minutes. Under-scoping that the user accepts silently → a missing control discovered at audit time → weeks of remediation or a failed audit. The cost of suggesting "let's descope X" without explicit human review is far higher than suggesting "let's keep X" and being told to relax it.
+
+**Concrete failure modes** (real session examples):
+
+- A: SOC 2 Trust Service Criteria — agent suggested "include Security + Confidentiality + Availability; maybe defer Privacy" for a hardware company touching PHI. User corrected: Privacy is forced by the data shape; only Processing Integrity is descope-able. Agent had been one TSC light.
+- B: Physical Controls — agent suggested "descope all PHYS controls; you're fully cloud-based" for a company that ships hardware devices with customer data on flash. User corrected: device inventory, prototype storage, returned-device wipe, and contract-manufacturer access ARE in scope. Agent had been ready to mark dozens of relevant controls N/A.
+
+**How to apply this**:
+
+- When listing TSCs / control families / framework requirements, present them ALL as in-scope by default. Only ask "should we descope X?" for items where you have **affirmative evidence** the descope is correct (e.g., a customer-provided fact like "we have no on-prem servers" written down somewhere). Even then, frame as a question, not a recommendation.
+- When walking through controls one-by-one, surface trade-offs (cost of keeping vs. cost of descoping) but let the human pick. Never default to "mark as N/A" in a batch action.
+- When summarizing a framework's requirements, lead with the most demanding interpretation; flag where reasonable people might disagree.
+- If the human says "descope X," fine — you have explicit authorization. Apply it cleanly with the documented reason.
+
+The exception: when the platform itself surfaces "this control likely doesn't apply if X, Y, Z" guidance (like SecureFrame's Phase 6 Physical Controls hint), the platform's hint is part of the scoping conversation — surface it, but still let the human decide.
+
+This rule reinforces OP #1 (Don't rush) and OP #6 (Wait for approval). The agent is doing the work; the human is making the policy decisions.
+
 ## Session start checklist
 
 Run through this at the top of every compliance session, before drilling into specific tasks. Compliance work is data-heavy and the same identity / personnel / credential data gets reused in 10+ places (policies, ISM tests, vendor records, attestations, audit packages). Collecting it upfront saves piecemeal interruptions and prevents stale-data drift.
